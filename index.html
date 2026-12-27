@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1118">
+  <meta name="description" content="SignalForge — browser-based synthetic RF spectrum and signal analysis laboratory.">
+  <title>SignalForge | RF Spectrum Lab</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">∿</span><span>Signal<span class="accent">Forge</span><small>RF SPECTRUM LAB</small></span></a>
+    <div class="top-actions"><span class="sim-label"><span class="sim-dot"></span> Synthetic input</span><button class="button" id="export">↓ Export CSV</button><button class="button primary" id="toggle">Ⅱ Pause</button></div>
+  </header>
+  <main class="layout">
+    <aside class="sidebar" id="generator" aria-label="Signal generator controls">
+      <div class="sidebar-header"><h1>Signal generator</h1><div class="sidebar-actions"><a class="jump-link" href="#analysis">View plots ↑</a><button class="link-button" id="reset">Reset</button></div></div>
+      <label for="preset">Preset</label>
+      <select id="preset"><option value="custom">Custom configuration</option><option value="clean">Clean carrier</option><option value="adjacent">Adjacent tone interference</option><option value="noisy">Low SNR</option><option value="am">AM sidebands</option></select>
+      <div class="control-section">
+        <h2>Acquisition</h2>
+        <div class="form-pair">
+          <div><label for="sampleRate">Sample rate</label><select id="sampleRate"><option value="16000">16 kS/s</option><option value="32000">32 kS/s</option><option value="48000">48 kS/s</option><option value="96000">96 kS/s</option></select></div>
+          <div><label for="size">FFT size</label><select id="size"><option>512</option><option>1024</option><option>2048</option><option>4096</option></select></div>
+        </div>
+        <label for="window">FFT window</label>
+        <select id="window"><option value="hann">Hann</option><option value="rect">Rectangular</option></select>
+      </div>
+      <div class="control-section">
+        <h2><span class="swatch cyan"></span> Primary signal</h2>
+        <div class="form-pair"><div><label for="signal">Waveform</label><select id="signal"><option value="sine">Sine</option><option value="am">AM</option></select></div><div><label for="frequency">Carrier (kHz)</label><input type="number" id="frequency" min=".1" step="any" inputmode="decimal"></div></div>
+        <div class="range-label"><label for="amplitude">Amplitude</label><output id="amplitude-out">0.72</output></div>
+        <input type="range" id="amplitude" min=".02" max="1" step=".01">
+        <div id="am-controls" hidden>
+          <div class="range-label"><label for="modulationFrequency">Modulation (Hz)</label><output id="modulationFrequency-out">500</output></div>
+          <input type="range" id="modulationFrequency" min="100" max="2000" step="50">
+          <div class="range-label"><label for="modulationDepth">Modulation depth</label><output id="modulationDepth-out">65%</output></div>
+          <input type="range" id="modulationDepth" min="0" max="1" step=".05">
+        </div>
+      </div>
+      <div class="control-section">
+        <h2><span class="swatch violet"></span> Noise</h2>
+        <div class="range-label"><label for="noise">Gaussian noise RMS</label><output id="noise-out">0.065</output></div>
+        <input type="range" id="noise" min="0" max=".5" step=".005">
+      </div>
+      <div class="control-section">
+        <label class="check-control" for="interference"><span><span class="swatch orange"></span> Interference tone</span><input type="checkbox" id="interference"></label>
+        <div id="interference-controls">
+          <label for="interferenceFrequency">Frequency (kHz)</label><input type="number" id="interferenceFrequency" min=".1" step="any" inputmode="decimal">
+          <div class="range-label"><label for="interferenceAmplitude">Amplitude</label><output id="interferenceAmplitude-out">0.24</output></div>
+          <input type="range" id="interferenceAmplitude" min="0" max="1" step=".01">
+        </div>
+      </div>
+      <p class="sidebar-note">All signals are mathematical simulations. No antenna, live receiver or transmission hardware is required.</p>
+    </aside>
+    <section class="workspace" id="analysis" aria-label="Signal analysis workspace">
+      <div class="workspace-head"><div><h2>Live analysis</h2><p>Frequency domain · Time domain · Spectral history</p></div><div class="workspace-actions"><a class="jump-link" href="#generator">Signal settings ↓</a><span id="run-status" class="run-status" aria-live="polite"><span></span> Running</span></div></div>
+      <div class="metrics">
+        <article class="metric"><span>Peak frequency</span><strong id="peak">—</strong><small>Strongest non-DC FFT bin</small></article>
+        <article class="metric"><span>SNR</span><strong id="snr">—</strong><small>Known signal / noise power</small></article>
+        <article class="metric"><span>SINR</span><strong id="sinr">—</strong><small>Signal / (noise + interference)</small></article>
+        <article class="metric"><span>Bin resolution</span><strong id="resolution">—</strong><small>Sample rate ÷ FFT size</small></article>
+      </div>
+      <section class="panel spectrum-panel">
+        <div class="panel-head"><div><h3>Frequency spectrum</h3><p>One-sided FFT · magnitude in dB relative to unit peak</p></div><div class="panel-legend"><span class="swatch cyan"></span> Spectrum <span id="legend-interference" class="legend-item"><span class="swatch orange"></span> Interferer</span></div></div>
+        <div class="plot-wrap"><canvas id="spectrum" role="img" aria-label="Frequency spectrum of the generated composite signal"></canvas></div>
+        <div class="panel-foot"><span id="peak-detail">Peak bin —</span><span id="median">Median bin level —</span><span id="nyquist">Nyquist —</span></div>
+      </section>
+      <div class="lower-grid">
+        <section class="panel">
+          <div class="panel-head"><div><h3>Time-domain waveform</h3><p>Composite signal samples</p></div><span id="rms" class="tag">RMS —</span></div>
+          <div class="plot-wrap short"><canvas id="waveform" role="img" aria-label="Amplitude over time for the generated signal"></canvas></div>
+          <div class="panel-foot"><span>First 5 ms of each frame (or shorter)</span></div>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><div><h3>Spectral waterfall</h3><p>Newest spectrum at the top</p></div><button class="link-button" id="clear">Clear</button></div>
+          <div class="plot-wrap short"><canvas id="waterfall" role="img" aria-label="Recent FFT frames, frequency horizontally and frame age vertically"></canvas></div>
+          <div class="scale"><span>−90 dB</span><div></div><span>0 dB</span></div>
+        </section>
+      </div>
+      <footer><span>SignalForge · ECE signal processing lab by Akarsh Murali B.</span><a href="https://github.com/AkarshMurali/SignalForge">Source on GitHub ↗</a></footer>
+    </section>
+  </main>
+</body>
+</html>
